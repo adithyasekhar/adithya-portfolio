@@ -2092,7 +2092,6 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
     ["RAG",["rag","retrieval augmented","retrieval-augmented","vector database","vector search"],2,["aqa"]],
     ["Embeddings and semantic search",["embedding","embeddings","semantic search","similarity search"],2,["cp"]],
     ["Prompt engineering",["prompt engineering","prompting","prompt design","prompts"],2,["cclaude","hd"]],
-    ["NLP",["nlp","natural language processing","natural language"],1,["cp","hd"]],
     ["Statistics",["statistics","statistical","hypothesis testing","inference","statistical modeling"],3,["paper","cstat"]],
     ["Regression and econometrics",["regression","logistic regression","econometrics","econometric","causal inference","discrete choice","logit"],3,["paper","analysis"]],
     ["Experiment and survey design",["a/b test","a/b testing","ab testing","experimentation","experiment design","experimental design","survey design","surveys","survey"],2,["paper"]],
@@ -2123,40 +2122,72 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
     ["Tableau or Power BI",["tableau","power bi","looker"]],["Cloud data warehouses",["snowflake","dbt","redshift","bigquery"]],
     ["React or front-end frameworks",["react","angular","vue"]],["Model fine-tuning",["fine-tuning","fine tuning","fine-tune","rlhf","lora"]],
     ["Reinforcement learning",["reinforcement learning"]],["Recommender systems",["recommender","recommendation systems","recommendation engine"]],
-    ["Time series forecasting",["time series","forecasting"]]
+    ["Time series forecasting",["time series","forecasting"]],["R or Stata",["r programming","rstudio","stata","sas"]]
   ];
+  // skills from other fields: count as gaps and mark the role as outside his field
+  var OFF=[
+    ["iOS or Android development",["ios","android","swift","swiftui","objective-c","kotlin","xcode","mobile app","mobile apps","app store","fastlane","react native","flutter"]],
+    ["C# or .NET",["c#",".net","asp.net"]],["PHP or Ruby",["php","ruby","rails","laravel"]],["Rust",["rust"]],
+    ["Embedded or hardware",["embedded","firmware","fpga","verilog","pcb","microcontroller"]],
+    ["Game development",["unity","unreal engine","game development"]],
+    ["Network or security engineering",["cisco","ccna","firewall","penetration testing","soc analyst","cissp","siem"]],
+    ["Clinical or nursing",["nurse","nursing","rn license","bls","acls","patient care","patient assessment","icu","medication administration","epic"]],
+    ["Accounting or CPA",["cpa","bookkeeping","accounts payable","accounts receivable","gaap"]],
+    ["Sales quota",["quota","cold calling","account executive","sales targets"]],
+    ["Mechanical or civil engineering",["cad","solidworks","autocad","mechanical engineering","civil engineering"]],
+    ["Legal practice",["attorney","bar admission","paralegal","litigation"]],
+    ["Teaching license",["teaching license","teaching certificate","classroom teacher"]]
+  ];
+  // things he is still learning: shown separately, half weight
+  var PROG=[["NLP (coursework starts Spring 2027)",["nlp","natural language processing","natural language"]]];
   function rx(term){return new RegExp("(^|[^a-z0-9])"+term.replace(/[.*+?^${}()|[\]\\\/]/g,"\\$&")+"([^a-z0-9]|$)")}
   function compile(list){list.forEach(function(s){s.re=s[1].map(rx)})}
-  compile(HAVE);compile(GAPS);
+  compile(HAVE);compile(GAPS);compile(OFF);compile(PROG);
   var EXAMPLE="Machine Learning Engineer, Generative AI (example)\n\nWe are looking for an engineer to build LLM-powered features for our enterprise SaaS platform.\n\nRequirements:\n- Strong Python and SQL\n- Experience with large language models (OpenAI, Anthropic Claude or Google Vertex AI) and prompt engineering\n- Building AI agents and RAG pipelines\n- Designing data pipelines and REST API integrations\n- Statistics and A/B testing to evaluate models\n- Cloud experience (AWS or GCP)\n- Clear communication with business stakeholders\n\nNice to have: Docker, PyTorch, MLOps, a research background.";
   var jd=$("#fit-jd"),fitLog=$("#fit-log"),fitForm=$("#fit-form"),fitRes=[];
   function analyze(text){
     var t=" "+text.toLowerCase()+" ";
-    var hit=HAVE.filter(function(s){return s.re.some(function(r){return r.test(t)})});
-    var gap=GAPS.filter(function(s){return s.re.some(function(r){return r.test(t)})});
-    var hw=hit.reduce(function(a,s){return a+s[2]},0), gw=gap.length*2;
+    function has(s){return s.re.some(function(r){return r.test(t)})}
+    var hit=HAVE.filter(has),gap=GAPS.filter(has),off=OFF.filter(has),prog=PROG.filter(has),extra=[];
+    var yrs=0,m,yre=/(\d{1,2})\s*(?:\+|plus)?\s*(?:years|yrs)/g;
+    while((m=yre.exec(t)))yrs=Math.max(yrs,+m[1]);
+    if(yrs>=5&&yrs<=30)extra.push(["Seniority ("+yrs+"+ years asked; he has 2+ in industry)"]);
+    if(/(lead|leading|manage|managing|mentor|mentoring)\s+(a\s+|the\s+)?(team|teams|engineers|people|direct reports|group)|people management|team lead/.test(t))extra.push(["People management"]);
+    var hw=hit.reduce(function(a,s){return a+s[2]},0), gw=(gap.length+extra.length)*2+off.length*4+prog.length;
     var score=hit.length?Math.round(100*hw/(hw+gw*0.9)):0;
     if(hit.length&&score>96)score=96;
-    return {hit:hit.sort(function(a,b){return b[2]-a[2]}),gap:gap,score:score,thin:(hit.length+gap.length)<4};
+    return {hit:hit.sort(function(a,b){return b[2]-a[2]}),gap:off.concat(gap,extra),off:off,prog:prog,score:score,
+      outside:off.length>0&&score<50,thin:!(off.length>0&&score<50)&&text.trim().split(/\s+/).length<35};
   }
-  function verdict(s){return s>=75?["Strong match","good"]:s>=55?["Good match","good"]:s>=35?["Partial match","mid"]:["Stretch role","low"]}
+  function verdict(s,r){
+    if(r&&r.outside)return["Outside his field","low"];
+    if(r&&!r.hit.length)return["No overlap found","low"];
+    return s>=75?["Strong match","good"]:s>=55?["Good match","good"]:s>=35?["Partial match","mid"]:["Stretch role","low"]}
   function fitBubble(role,html){var d=document.createElement("div");d.className="msg "+role;d.innerHTML=html;fitLog.appendChild(d);fitLog.scrollTop=fitLog.scrollHeight;return d}
   function fitCard(text){
-    var r=analyze(text),v=verdict(r.score),idx=fitRes.push({r:r,jd:text})-1;
+    var r=analyze(text),v=verdict(r.score,r),idx=fitRes.push({r:r,jd:text})-1;
     var ev={},proof=[];
     r.hit.forEach(function(s){s[3].forEach(function(k){if(!ev[k]){ev[k]=1;proof.push(E[k])}})});
     proof=proof.slice(0,5);
     var html='<div class="fitcard"><div class="fit-top"><div class="ring '+v[1]+'" style="--p:'+r.score+'"><b>'+(r.score/10).toFixed(1)+'</b><span>/ 10</span></div>'+
-      '<div><p class="fit-verdict">'+v[0]+'</p><div class="meter" role="img" aria-label="'+(r.score/10).toFixed(1)+' out of 10">'+[0,1,2,3,4,5,6,7,8,9].map(function(i){return '<i class="'+(i<Math.round(r.score/10)?"on":"")+'"></i>'}).join("")+'</div><p class="fit-sub">'+r.hit.length+' matching skills'+(r.gap.length?' · '+r.gap.length+' not shown on this page':'')+'</p>'+
+      '<div><p class="fit-verdict">'+v[0]+'</p><div class="meter" role="img" aria-label="'+(r.score/10).toFixed(1)+' out of 10">'+[0,1,2,3,4,5,6,7,8,9].map(function(i){return '<i class="'+(i<Math.round(r.score/10)?"on":"")+'"></i>'}).join("")+'</div><p class="fit-sub">'+r.hit.length+' matching skills'+(r.gap.length?' · '+r.gap.length+' not shown on this page':'')+(r.prog.length?' · '+r.prog.length+' in progress':'')+'</p>'+
+      (r.outside?'<p class="fit-warn">This role is outside his field (AI, data and analytics). It centers on: '+esc(r.off.map(function(s){return s[0]}).join(", "))+'.</p>':'')+
       (r.thin?'<p class="fit-warn">Short description. Paste the full posting for a better read.</p>':'')+'</div></div>';
     html+='<div class="fit-block"><span class="label">Matches</span><div class="fit-chips">'+
       (r.hit.length?r.hit.map(function(s){return '<span class="fchip ok" title="'+esc(s[3].map(function(k){return E[k][0]}).join(" · "))+'">✓ '+esc(s[0])+'</span>'}).join(""):'<span class="fit-none">No direct matches found.</span>')+'</div></div>';
     if(r.gap.length) html+='<div class="fit-block"><span class="label">Not shown on this page</span><div class="fit-chips">'+r.gap.map(function(s){return '<span class="fchip gap">'+esc(s[0])+'</span>'}).join("")+'</div></div>';
+    if(r.prog.length) html+='<div class="fit-block"><span class="label">In progress</span><div class="fit-chips">'+r.prog.map(function(s){return '<span class="fchip gap">'+esc(s[0])+'</span>'}).join("")+'</div></div>';
     if(proof.length) html+='<div class="fit-block"><span class="label">Strongest proof for this role</span><ul class="fit-proof">'+proof.map(function(p){return '<li><a href="'+p[1]+'" data-goto="'+p[1]+'">'+esc(p[0])+'</a></li>'}).join("")+'</ul></div>';
     html+='<div class="fit-actions"><button class="ghost sm fit-copy" type="button" data-i="'+idx+'">Copy summary</button>'+(sampleFn?'<button class="ghost sm ai fit-ai" type="button" data-i="'+idx+'">✦ Deeper read with Claude</button>':'')+'</div><div class="fit-ai-out" hidden></div></div>';
     return html;
   }
-  function looksLikeJD(t){return t.length>220||(t.length>90&&/(requirement|responsibilit|qualification|we are looking|we’re looking|job description|you will|must have|nice to have|years of experience)/i.test(t))}
+  function looksLikeJD(t){
+    if(t.length>220)return true;
+    if(t.length<70)return false;
+    var asks=/^\s*(what|does|did|has|have|is|are|can|could|would|will|who|how|tell|where|why|when|which|do)\b/i.test(t)&&t.split(/[.!\n]/).filter(function(x){return x.trim()}).length<2;
+    if(asks)return false;
+    return /(requirement|require|responsibilit|qualification|we are looking|we’re looking|we're looking|we are hiring|hiring|seeking|job description|you will|must have|nice to have|years|engineer|developer|analyst|scientist|manager|specialist|intern|nurse|consultant|position|role)/i.test(t);
+  }
   function fitSend(text){
     text=(text||"").trim();if(!text)return;
     var isJD=looksLikeJD(text);
@@ -2177,8 +2208,8 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
     if(e.target.closest(".fit-ex")){fitSend(EXAMPLE);return}
     var sg=e.target.closest(".sug");if(sg){fitSend(sg.textContent);return}
     var c=e.target.closest(".fit-copy");
-    if(c){var o=fitRes[+c.getAttribute("data-i")];if(o){var v=verdict(o.r.score);
-      copyText("Adithya S. Gummadi: "+v[0]+" ("+(o.r.score/10).toFixed(1)+"/10)\nMatches: "+o.r.hit.map(function(s){return s[0]}).join(", ")+(o.r.gap.length?"\nNot shown: "+o.r.gap.map(function(s){return s[0]}).join(", "):"")+"\nContact: adithyas.aiml@gmail.com",c,"Copy summary");}return}
+    if(c){var o=fitRes[+c.getAttribute("data-i")];if(o){var v=verdict(o.r.score,o.r);
+      copyText("Adithya S. Gummadi: "+v[0]+" ("+(o.r.score/10).toFixed(1)+"/10)\nMatches: "+(o.r.hit.map(function(s){return s[0]}).join(", ")||"none")+(o.r.gap.length?"\nNot shown: "+o.r.gap.map(function(s){return s[0]}).join(", "):"")+(o.r.prog.length?"\nIn progress: "+o.r.prog.map(function(s){return s[0]}).join(", "):"")+"\nContact: adithyas.aiml@gmail.com",c,"Copy summary");}return}
     var ai=e.target.closest(".fit-ai");if(ai)deeperFit(ai);
   });
   fitBubble("bot","<p>Hi! I’m Adithya’s fit-check assistant. Paste a job description and I’ll score how well he fits out of 10, or ask me anything about his experience, projects and research.</p>"+
@@ -2206,10 +2237,13 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
   function fmOpen(){fmLast=document.activeElement;fmY=window.scrollY||0;fm.hidden=false;setTimeout(function(){try{fmJd.focus({preventScroll:true})}catch(e){fmJd.focus()}},30)}
   function fmClose(){if(fm.hidden)return;fm.hidden=true;if(fmLast&&fmLast.focus){try{fmLast.focus({preventScroll:true})}catch(e){}}}
   function reasonsFor(r){
-    var out=[],total=r.hit.length+r.gap.length;
-    out.push(["ok","Matches "+r.hit.length+" of the "+total+" skill areas this posting asks for."]);
+    var out=[],total=r.hit.length+r.gap.length+r.prog.length;
+    if(r.outside)out.push(["gap","This role is outside his field (AI, data and analytics). It centers on: "+r.off.map(function(s){return s[0]}).join(", ")+"."]);
+    if(total)out.push([r.hit.length?"ok":"gap","Matches "+r.hit.length+" of the "+total+" skill areas this posting asks for."]);
+    else out.push(["warn","I could not find skills from his background (AI, data, analytics or research) in this posting."]);
     r.hit.slice(0,4).forEach(function(s){out.push(["ok",s[0]+": "+E[s[3][0]][0]+"."])});
     if(r.gap.length)out.push(["gap","Not shown on this page: "+r.gap.map(function(s){return s[0]}).join(", ")+"."]);
+    if(r.prog.length)out.push(["gap","In progress: "+r.prog.map(function(s){return s[0]}).join(", ")+"."]);
     if(r.thin)out.push(["warn","The posting is short, so this score is rough. Paste the full description for a better read."]);
     return out;
   }
@@ -2217,7 +2251,7 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
     text=(text||"").trim();
     if(!text){fmJd.focus();fmJd.classList.add("shake");setTimeout(function(){fmJd.classList.remove("shake")},500);return}
     fmText=text;
-    var r=analyze(text),v=verdict(r.score),ten=r.score/10;
+    var r=analyze(text),v=verdict(r.score,r),ten=r.score/10;
     fmRight.innerHTML='<div class="fm-res">'+
       '<div class="fm-score"><img src="img/portrait-hero.jpg" width="720" height="900" alt="">'+
         '<div class="ring fm-ring '+v[1]+'" style="--p:0"><b id="fm-num">0.0</b><span>/ 10</span></div></div>'+
@@ -2259,22 +2293,25 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
     {k:["regression","model","logit","conditional logit","econometrics","statistics","statistical","method","methods","analysis"],a:"He used a conditional logit (discrete choice) regression on 476 survey respondents. He converted coefficients into marginal willingness to pay with delta-method standard errors, and tested 11 price interactions (7 medical conditions and 4 demographics). The survey used a D-efficient design of 15 choice tasks drawn from 729 possible packages.",h:"#analysis",s:"Analysis"},
     {k:["paper","publication","published","journal","research","economics bulletin","thesis"],a:"His paper, Impacts of pre-existing medical conditions on WTP for fortified rice in India, was published in Economics Bulletin, Vol. 44, Issue 3, pages 804 to 812 (September 2024), co-authored with Dr. Jacob Manlove. It grew out of his master's thesis at Arkansas State University.",h:"#research",s:"Research"},
     {k:["findings","results","found","result","conclusion","vitamin","heart"],a:"Indian consumers valued fortified rice, with vitamin B carrying the highest willingness to pay (about 48 rupees per mg). People with heart disease or infertility were significantly less price-sensitive. Cataracts, age, having a child at home and being the household's sole decision-maker made people more price-sensitive.",h:"#analysis",s:"Analysis"},
+    {k:["rag","retrieval","retrieval augmented","retrieval-augmented","vector","vector database","vector search","semantic search"],a:"Yes. He has built LLM features in production (a Vertex AI writing assistant at The Home Depot) and in his own projects with Claude, GPT-4 and Gemini. On the retrieval side, CareerPilot AI ranks jobs with local embeddings, and his AI Quest Academy course includes hands-on RAG and agent labs.",h:"#projects",s:"Projects"},
     {k:["vertex","vertex ai","generative","genai","gen ai","llm","llms","ai at work","chatgpt","gpt"],a:"Yes. At The Home Depot he built the post-cycle flow for a performance-review application and added a generative AI assistant on Google Vertex AI that helps employees draft their written responses. He also builds with Claude, GPT-4, Gemini and local models in his own projects.",h:"#experience",s:"Experience"},
     {k:["home depot","extend","performance","review app"],a:"At The Home Depot (Feb to Dec 2025, contract, remote) he worked as an Extend Developer on a performance-cycle automation app: bulk-loading associates into cycles, notifications, scheduled auto-close of reviews, role-based views, an HR admin console, PDF summaries and a Vertex AI writing assistant.",h:"#experience",s:"Experience"},
     {k:["orion","orion steel","hris","analyst"],a:"At Orion Steel (Dec 2025 to Jun 2026, contract, remote) he was a Sr. HRIS Analyst, owning HR system operations for the U.S. and Canada and automating recurring workflows across reporting and integrations.",h:"#experience",s:"Experience"},
     {k:["easterseals","prism","implementation","migration"],a:"At Easterseals Southern California (Feb 2024 to Feb 2025, contract, remote) he led the implementation of HR, payroll, absence and reporting modules, migrated data from legacy systems, and built analytics in Prism Analytics.",h:"#experience",s:"Experience"},
     {k:["graduate assistant","assistantship","research assistant","manlove","advisor","arkansas state"],a:"During his master's (2021 to 2023) he was a Graduate Assistant at Arkansas State University under Dr. Jacob Manlove. He carried the fortified-rice study from survey design to conditional logit analysis, which became his thesis and a peer-reviewed Economics Bulletin paper co-authored with Dr. Manlove.",h:"#experience",s:"Experience"},
-    {k:["experience","years","work","worked","job","jobs","industry","professional"],a:"A graduate research assistantship at Arkansas State University (2021 to 2023), then more than two years in three remote contract roles on enterprise HR data platforms (Feb 2024 to Jun 2026): Easterseals Southern California, The Home Depot and Orion Steel. The work covered analytics, data migration, integrations, workflow automation and a generative AI feature.",h:"#experience",s:"Experience"},
+    {w:0.6,k:["experience","years","work","worked","job","jobs","industry","professional"],a:"A graduate research assistantship at Arkansas State University (2021 to 2023), then more than two years in three remote contract roles on enterprise HR data platforms (Feb 2024 to Jun 2026): Easterseals Southern California, The Home Depot and Orion Steel. The work covered analytics, data migration, integrations, workflow automation and a generative AI feature.",h:"#experience",s:"Experience"},
     {k:["workday","platform"],a:"His contract roles were on Workday (Prism Analytics, Extend and HCM). He treats that as his data foundation and is now focused on AI, building AI tools that solve the same enterprise data problems.",h:"#experience",s:"Experience"},
     {k:["python","programming","code","coding","languages","language"],a:"Python is his main language: his GitHub tools are Python CLIs, MCP servers and data pipelines, and he holds a Python certification. He also builds JavaScript web apps such as AI Quest Academy.",h:"#toolkit",s:"Toolkit"},
     {k:["sql","database","databases","data engineering","etl","pipeline","pipelines"],a:"He took Database Management for Business Analytics at the doctoral level, did data migration and reporting in his contract roles, and builds data pipelines in Python, such as the job-ingestion pipeline in CareerPilot AI.",h:"#toolkit",s:"Toolkit"},
-    {k:["aws","cloud","gcp","google cloud","amazon"],a:"He is an AWS Certified Cloud Practitioner and has used Google Vertex AI on Google Cloud in production at The Home Depot.",h:"#certifications",s:"Certifications"},
+    {k:["aws","cloud","gcp","google cloud","amazon","azure","microsoft azure"],a:"Yes on AWS and Google Cloud: he is an AWS Certified Cloud Practitioner and used Google Vertex AI on Google Cloud in production at The Home Depot. Azure is not shown on this page.",h:"#certifications",s:"Certifications"},
     {k:["certification","certifications","certified","certificate","credentials"],a:"Claude Certified Developer, AWS Certified Cloud Practitioner and a Python certification. Next on his list: AWS Certified AI Practitioner, AWS Certified Machine Learning Engineer Associate and Claude Certified Architect Foundations.",h:"#certifications",s:"Certifications"},
     {k:["mcp","agent","agents","agentic","claude","anthropic","model context protocol"],a:"He builds AI agents and MCP servers. Orchestrate Migrate and EIB Toolkit ship as MCP servers, Release Impact Agent uses Claude to refine findings, and AI Command Center coordinates Claude, GPT-4 and Gemini. He is a Claude Certified Developer.",h:"#projects",s:"Projects"},
     {k:["careerpilot","career pilot","job agent","jobs app","ai job"],a:"CareerPilot AI is a Windows desktop app that pulls AI jobs from 90-plus sources every 30 minutes, ranks them with local embeddings plus an LLM fit score, flags visa sponsorship using USCIS H-1B data, tailors resumes without inventing skills, and helps fill applications that the user submits. Released as v2.1.0.",h:"#projects",s:"Projects"},
     {k:["projects","project","github","portfolio","built","build","tools","repos","repositories"],a:"Eight AI tools on GitHub, led by CareerPilot AI, Release Impact Agent and Orchestrate Migrate, plus EIB Toolkit, AI Command Center, Integration Monitor, AI Quest Academy and Claude Cert Prep. Each project card on this page has a flowchart showing how it works.",h:"#projects",s:"Projects"},
     {k:["machine learning","ml","deep learning","nlp","natural language","embeddings","neural"],a:"Introduction to Machine Learning (Arkansas State) and Introduction to AI (Cumberlands) in coursework, embeddings and LLM ranking in CareerPilot AI, and Natural Language Processing coming up in Spring 2027.",h:"#toolkit",s:"Toolkit"},
+    {k:["tableau","power bi","powerbi","looker","qlik"],a:"Tableau and Power BI are not shown on this page. His dashboards and reporting were built in Workday Prism Analytics and Workday reporting during his contract roles, backed by doctoral coursework in Business Intelligence and Data Mining.",h:"#toolkit",s:"Toolkit"},
     {k:["data mining","business intelligence","bi","analytics","reporting","dashboards","data analysis"],a:"Doctoral coursework in Business Intelligence and Data Mining, Business Analytics for Decision Making and Inferential Statistics, plus hands-on reporting and Prism analytics in his contract roles.",h:"#education",s:"Education"},
+    {k:["docker","kubernetes","k8s","pytorch","tensorflow","keras","spark","pyspark","java","stata","sas","r","rstudio","scala","c++","react"],a:"That is not shown on this page. His core stack is Python, SQL, LLM APIs (Claude, GPT-4, Gemini and Vertex AI), MCP servers and AWS. To ask about anything else, email adithyas.aiml@gmail.com.",h:"#toolkit",s:"Toolkit"},
     {k:["visa","sponsorship","sponsor","authorization","work authorization","h1b","h-1b","opt","cpt","citizen"],a:"Work authorization is not covered on this page. The best way to ask is a quick email to adithyas.aiml@gmail.com.",h:"#contact",s:"Contact"},
     {k:["location","where","relocate","relocation","remote","onsite","hybrid","based"],a:"All three of his past roles were remote. For location and relocation questions, email adithyas.aiml@gmail.com.",h:"#contact",s:"Contact"},
     {k:["salary","compensation","pay","rate","expectations"],a:"Compensation is not discussed on this page. Email adithyas.aiml@gmail.com to talk details.",h:"#contact",s:"Contact"},
@@ -2298,14 +2335,18 @@ footer .logo{border:0;padding:0;font-size:1.2rem;color:var(--ink)}
   var chatLog=$("#ask-log"),askIn=$("#ask-in"),askForm=$("#ask-form"),aiToggle=$("#ask-ai"),aiWrap=$("#ask-ai-wrap");
   var turns=[];
   function bubble(role,html){var d=document.createElement("div");d.className="msg "+role;d.innerHTML=html;chatLog.appendChild(d);chatLog.scrollTop=chatLog.scrollHeight;return d}
-  var SUG=["What regression did he run?","Has he used Vertex AI?","What is his education?","Which certifications does he hold?","What is CareerPilot AI?","What roles is he open to?"];
+  var SUG=["What regression did he run?","Has he used Vertex AI?","What is his education?","Which certifications does he hold?","What is CareerPilot AI?","What roles is he open to?","Has he built AI agents?","What did he do at The Home Depot?","What is his experience?","How can I contact him?"];
+  var seenTopics=[];
+  function topicOf(q){var m=matchKB(q);return m.length?m[0].e:null}
+  function freshSugs(q,n){var cur=topicOf(q);return SUG.filter(function(s){var t=topicOf(s);return norm(s)!==norm(q)&&t!==cur&&seenTopics.indexOf(t)<0}).slice(0,n)}
   function sugHTML(list){return '<div class="sugs">'+list.map(function(s){return '<button type="button" class="sug">'+esc(s)+'</button>'}).join("")+'</div>'}
   function localAnswer(q){
     var m=matchKB(q);
-    if(!m.length) return '<p>I could not find that on this page. Try one of these, or email <b>adithyas.aiml@gmail.com</b>.</p>'+sugHTML(SUG.slice(0,4));
+    if(!m.length) return '<p>I could not find that on this page. Try one of these, or email <b>adithyas.aiml@gmail.com</b>.</p>'+sugHTML(freshSugs(q,4));
     var top=m[0].e,html='<p>'+esc(top.a)+'</p>'+(top.h?'<a class="src" href="'+top.h+'" data-goto="'+top.h+'">Source: '+esc(top.s)+' ↗</a>':'');
     var rel=m.slice(1,3).map(function(x){return x.e}).filter(function(e){return e.h!==top.h});
-    var follow=SUG.filter(function(s){return norm(s)!==norm(q)}).slice(0,3);
+    var follow=freshSugs(q,3);
+    if(seenTopics.indexOf(top)<0)seenTopics.push(top);
     return html+sugHTML(follow);
   }
   function ask(q){
